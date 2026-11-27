@@ -1,0 +1,28 @@
+:root{--bg:#0f1115;--panel:#171a21;--line:#2a2f3a;--text:#e7e9ee;--muted:#9aa3b2;--accent:#d9a441;--accent2:#5fb3a1;--danger:#e0685c}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+header .title{display:flex;flex-direction:column;flex:1}
+.muted{color:var(--muted)} .small{font-size:12px}
+button{background:var(--accent);color:#14110a;border:0;border-radius:6px;padding:7px 12px;font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+button.icon{background:transparent;color:var(--muted);font-size:18px;padding:4px 8px}
+button:disabled{opacity:.5;cursor:default}
+input{width:100%;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px}
+input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+form{display:flex;gap:6px;margin:8px 0}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+#settings{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;margin-bottom:10px}
+#settings label{display:block;margin-bottom:4px;color:var(--muted)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-weight:500}
+.chip[aria-pressed=true]{background:var(--accent2);color:#06110e;border-color:var(--accent2)}
+.chip.locked{opacity:.4;cursor:not-allowed}
+ol{list-style:none;padding:0;margin:0}
+li.card{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:9px 10px;margin:8px 0;cursor:pointer}
+li.card .num{font:12px ui-monospace,Consolas,monospace;color:var(--accent)}
+li.card .from{font-size:12px;color:var(--muted)}
+li.card .tags{font-size:11px;color:var(--muted);margin-top:4px}
+li.card pre{white-space:pre-wrap;font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:#0b0d11;border-radius:6px;padding:8px;margin:8px 0 4px}
+li.card.realm-volundr{border-left-color:#8f7bd8} li.card.realm-personal{border-left-color:#d0739b} li.card.realm-system{border-left-color:#6a8fd6}
+.err{color:var(--danger)}

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Librarian Search</title>
+  <link rel="icon" type="image/png" href="assets/icon-32.png">
+  <link rel="stylesheet" href="taskpane.css">
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+  <header>
+    <img src="assets/icon-32.png" alt="" width="24" height="24">
+    <div class="title">
+      <strong>Librarian Search</strong>
+      <span id="who" class="muted">not signed in</span>
+    </div>
+    <button id="gear" class="icon" title="Settings" aria-label="Settings">⚙</button>
+  </header>
+
+  <section id="settings" hidden>
+    <label for="key">Librarian key</label>
+    <input id="key" type="password" autocomplete="off" placeholder="Paste once; kept in your mailbox settings">
+    <div class="row">
+      <button id="saveKey">Save key</button>
+      <button id="testKey" class="ghost">Test</button>
+      <button id="demo" class="ghost">Try demo</button>
+    </div>
+    <p id="settingsMsg" class="muted"></p>
+    <p class="muted small">Backend: <span id="backendLabel"></span> · v<span id="ver"></span></p>
+  </section>
+
+  <form id="searchForm">
+    <input id="q" type="search" placeholder="Ask about your mail, a job, a builder, an order…" autocomplete="off">
+    <button type="submit" id="go">Search</button>
+  </form>
+  <div class="row">
+    <button id="related" class="ghost small">Related to this email</button>
+  </div>
+  <nav id="scopes" aria-label="How wide to search"></nav>
+
+  <p id="status" class="muted"></p>
+  <ol id="results"></ol>
+
+  <script src="taskpane.js"></script>
+</body>
+</html>
