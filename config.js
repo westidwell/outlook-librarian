@@ -1,7 +1,7 @@
 // Librarian Search for Outlook: settings. Change switches here, nothing else.
 // Plain words: "backend" is where the search goes. "profiles" decide how wide a person may search.
 window.LIB_CONFIG = {
-  version: "0.1.1",
+  version: "0.2.0",
 
   // Switch: "librarian" (Cloudflare, today) or "snowflake" (future state, once the account exists).
   backend: "librarian",
@@ -50,4 +50,13 @@ window.LIB_CONFIG = {
   usage: { on: true, usageUrl: "" },
 
   resultsPerRealm: 12,
+
+  // Chop this email: files the open email as librarian cards, same format as the test batch.
+  chop: {
+    on: true,
+    realm: "decor",              // whose shelves the cards go on
+    cardChars: 1900,             // characters per card body (~450 tokens)
+    maxCards: 12,                // longer threads are cut off here
+    tags: ["email", "outlook chop"],
+  },
 };

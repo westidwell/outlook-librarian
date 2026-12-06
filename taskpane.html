@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Librarian Search</title>
   <link rel="icon" type="image/png" href="assets/icon-32.png">
-  <link rel="stylesheet" href="taskpane.css">
+  <link rel="stylesheet" href="taskpane.css?v=0.2.0">
   <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
-  <script src="config.js"></script>
+  <script src="config.js?v=0.2.0"></script>
 </head>
 <body>
   <header>
@@ -37,12 +37,21 @@
   </form>
   <div class="row">
     <button id="related" class="ghost small">Related to this email</button>
+    <button id="chop" class="small">Chop this email</button>
   </div>
+  <section id="chopBox" hidden>
+    <p id="chopMsg"></p>
+    <pre id="chopPreview"></pre>
+    <div class="row">
+      <button id="chopGo">Shelve it</button>
+      <button id="chopCancel" class="ghost">Cancel</button>
+    </div>
+  </section>
   <nav id="scopes" aria-label="How wide to search"></nav>
 
   <p id="status" class="muted"></p>
   <ol id="results"></ol>
 
-  <script src="taskpane.js"></script>
+  <script src="taskpane.js?v=0.2.0"></script>
 </body>
 </html>

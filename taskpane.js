@@ -187,6 +187,117 @@
     return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
   }
 
+
+  // ---------- chop this email (same card format as the test batch) ----------
+  const SCRUB = [
+    [/\b(?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g, "[phone]"],
+    [/\b(?:\d[ -]?){13,19}\b/g, "[number removed]"],
+    [/\b\d{3}-\d{2}-\d{4}\b/g, "[number removed]"],
+    [/(password|passcode|pin)\s*[:=]\s*\S+/gi, "$1: [removed]"],
+    [/\b\d{2,6}\s+(?:[NSEW]\.?\s+)?(?:[A-Z][a-z]+\s+){1,3}(?:St|Street|Rd|Road|Dr|Drive|Ln|Lane|Ct|Court|Blvd|Ave|Avenue|Way|Trl|Trail|Pkwy|Cir|Circle|Pl|Place|Loop|Hwy)\b\.?/g, "[address]"],
+  ];
+  function scrub(t) { let o = String(t || ""); SCRUB.forEach(([rx, rep]) => { o = o.replace(rx, rep); }); return o; }
+  function normSubject(s) { return String(s || "").replace(/^\s*((re|fw|fwd)\s*:\s*)+/gi, "").replace(/\s+/g, " ").trim(); }
+  function whenCT(d) {
+    try { return new Date(d).toLocaleString("en-US", { timeZone: "America/Chicago", weekday: "short", month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " CT"; }
+    catch (e) { return String(d || ""); }
+  }
+  function people(list) { return (list || []).map((p) => p.displayName || p.emailAddress || "").filter(Boolean).join(", ").slice(0, 300); }
+  function bodyText(item) {
+    return new Promise((ok, bad) => item.body.getAsync(Office.CoercionType.Text, (r) => r.status === Office.AsyncResultStatus.Succeeded ? ok(r.value || "") : bad(new Error("Couldn't read the email body."))));
+  }
+  function chopped() { try { return JSON.parse((state.inOutlook && Office.context.roamingSettings.get("chopped")) || localStorage.getItem("libChopped") || "{}"); } catch (e) { return {}; } }
+  function rememberChop(fp, info) {
+    const m = chopped(); m[fp] = info;
+    const keys = Object.keys(m); while (keys.length > 300) delete m[keys.shift()];
+    const s = JSON.stringify(m);
+    try { if (state.inOutlook) { Office.context.roamingSettings.set("chopped", s); Office.context.roamingSettings.saveAsync(() => {}); } } catch (e) {}
+    try { localStorage.setItem("libChopped", s); } catch (e) {}
+  }
+
+  async function prepChop() {
+    const cfg = C.chop || {};
+    const item = Office.context.mailbox.item;
+    if (!item) throw new Error("Open an email first.");
+    const subject = normSubject(item.subject) || "(no subject)";
+    const sender = item.from ? (item.from.displayName || item.from.emailAddress) : "unknown";
+    let restId = "";
+    try { restId = Office.context.mailbox.convertToRestId(item.itemId, Office.MailboxEnums.RestVersion.v2_0); } catch (e) {}
+    const raw = (await bodyText(item)).replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
+    if (!raw) throw new Error("This email has no text to chop.");
+    const fp = await sha256hex(subject.toLowerCase() + "\n" + raw.replace(/\s+/g, " ").toLowerCase());
+    let body = scrub(raw);
+    const max = (cfg.cardChars || 1900) * (cfg.maxCards || 12);
+    let cut = false;
+    if (body.length > max) { body = body.slice(0, max); cut = true; }
+    const head = ["EMAIL | " + whenCT(item.dateTimeCreated) + " | From: " + sender, "To: " + people(item.to)];
+    if ((item.cc || []).length) head.push("Cc: " + people(item.cc));
+    head.push("Subject: " + scrub(subject), "Context: Filed from Outlook with Chop this email by " + (state.email || "unknown") + ".");
+    const tail = [];
+    const att = (item.attachments || []).filter((a) => !a.isInline).map((a) => a.name);
+    if (att.length) tail.push("Attachments: " + att.join(", ").slice(0, 300));
+    if (cut) tail.push("(Long thread: the rest was left off.)");
+    tail.push("Fingerprint: " + fp.slice(0, 16));
+    if (restId) tail.push("Outlook id: " + restId);
+    const size = cfg.cardChars || 1900;
+    const parts = []; for (let i = 0; i < body.length; i += size) parts.push(body.slice(i, i + size));
+    const first = String(sender).split(/\s+/)[0] || "Mail";
+    const passages = parts.map((p, i) => ({
+      blurb: (first + ": " + scrub(subject) + (parts.length > 1 ? " (part " + (i + 1) + " of " + parts.length + ")" : "")).slice(0, 140),
+      text: head.join("\n") + "\n\n" + p + "\n\n" + tail.join("\n"),
+      tags: (cfg.tags || ["email"]).concat(["from " + String(sender).toLowerCase()].map((t) => t.slice(0, 40)), ["fp:" + fp.slice(0, 12)]),
+    }));
+    return { fp: fp.slice(0, 16), subject, sender, passages, title: "Email: " + scrub(subject).slice(0, 80) + " (" + whenCT(item.dateTimeCreated).replace(/,? \d{1,2}:\d{2}.*$/, "") + ")" };
+  }
+
+  let pendingChop = null;
+  async function startChop() {
+    $("chopBox").hidden = false; $("chopGo").hidden = true;
+    $("chopMsg").textContent = "Reading the email…"; $("chopPreview").textContent = "";
+    try {
+      if (!state.demo && !getKey()) throw new Error("No librarian key yet. Open settings (⚙) and paste it.");
+      pendingChop = await prepChop();
+      const prior = chopped()[pendingChop.fp];
+      const n = pendingChop.passages.length;
+      $("chopMsg").textContent = (prior ? "Already shelved " + prior.at.slice(0, 10) + " as " + prior.cards + ". Shelve again? " : "") +
+        "This becomes " + n + " card" + (n > 1 ? "s" : "") + " on the " + ((C.chop || {}).realm || "decor") + " shelves. Phone numbers, street addresses and long numbers are taken out. Check it, then shelve.";
+      $("chopPreview").textContent = pendingChop.passages[0].text.slice(0, 1500) + (n > 1 ? "\n\n…plus " + (n - 1) + " more" : "");
+      $("chopGo").hidden = false; $("chopGo").disabled = false;
+      track("chop_preview", { cards: n, again: !!prior });
+    } catch (e) { $("chopMsg").innerHTML = '<span class="err"></span>'; $("chopMsg").firstChild.textContent = friendly(e); }
+  }
+
+  async function doChop() {
+    if (!pendingChop) return;
+    const job = pendingChop;
+    $("chopGo").disabled = true; $("chopMsg").textContent = "Shelving…";
+    try {
+      const cfg = C.chop || {};
+      const by = "outlook-addin:" + state.profile;
+      let r = state.demo ? { room: "R-DEMO", first_card: "D-900100", pending: 0 } :
+        await callTool("chop", { by, realm: cfg.realm || "decor", surface: "email", title: job.title, operators: [String(job.sender)], operator_said: false, tags: cfg.tags || ["email"], passages: job.passages });
+      if (r && r.isError) throw new Error(r.text || "The librarian refused the chop.");
+      let guard = 0;
+      while (r && r.pending > 0 && guard++ < 10) {
+        const f = await callTool("chop", { by, finish: true, room: r.room });
+        r = Object.assign({}, r, { pending: f && f.pending != null ? f.pending : 0 });
+      }
+      const first = r && (r.first_card || (r.cards && r.cards[0] && (r.cards[0].num || r.cards[0])));
+      const last = r && (r.last_card || (r.cards && r.cards.length && (r.cards[r.cards.length - 1].num || r.cards[r.cards.length - 1])));
+      const label = first ? (last && last !== first ? first + " to " + last : first) : (r && r.room) || "the shelves";
+      rememberChop(job.fp, { at: new Date().toISOString(), cards: label, room: r && r.room });
+      $("chopMsg").innerHTML = '<span class="ok"></span>';
+      $("chopMsg").firstChild.textContent = "Shelved: " + label + (r && r.room ? " in back room " + r.room : "") + ". Search finds it now.";
+      $("chopPreview").textContent = (r && r.text) ? r.text.slice(0, 600) : "";
+      $("chopGo").hidden = true; pendingChop = null;
+      track("chop", { cards: job.passages.length, room: r && r.room });
+    } catch (e) {
+      $("chopGo").disabled = false;
+      $("chopMsg").innerHTML = '<span class="err"></span>'; $("chopMsg").firstChild.textContent = friendly(e);
+      track("chop_error", { msg: String(e.message || e) });
+    }
+  }
+
   // ---------- scopes by profile ----------
   function renderScopes() {
     const allowed = (C.profiles[state.profile] || C.profiles.staff).scopes;
@@ -224,6 +335,7 @@
     state.profile = (await sha256hex((state.email || "").toLowerCase()).then((k) => C.people[k]).catch(() => null)) || "staff";
     $("who").textContent = (state.email || "outside Outlook") + " · " + (C.profiles[state.profile] || {}).label;
     if (!state.inOutlook) $("related").hidden = true;
+    if (!state.inOutlook || !(C.chop && C.chop.on)) $("chop").hidden = true;
     renderScopes();
     if (!getKey()) $("settings").hidden = false;
 
@@ -237,6 +349,10 @@
     $("demo").onclick = () => { state.demo = true; $("settings").hidden = true; $("status").textContent = "Demo mode: made-up cards, nothing real."; track("demo"); };
     $("searchForm").onsubmit = (e) => { e.preventDefault(); search($("q").value, "typed"); };
     $("related").onclick = () => { const q = relatedQuestion(); if (q) { $("q").value = q; search(q, "related"); } };
+    $("chop").onclick = () => startChop();
+    $("chopGo").onclick = () => doChop();
+    $("chopCancel").onclick = () => { pendingChop = null; $("chopBox").hidden = true; };
+    try { Office.context.mailbox.addHandlerAsync(Office.EventType.ItemChanged, () => { pendingChop = null; $("chopBox").hidden = true; }); } catch (e) {}
     track("open", { inOutlook: state.inOutlook });
   }
 
