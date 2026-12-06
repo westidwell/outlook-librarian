@@ -5,7 +5,7 @@
   xmlns:mailappor="http://schemas.microsoft.com/office/mailappversionoverrides/1.0"
   xsi:type="MailApp">
   <Id>95427d3a-8b41-43d2-bb61-8cd0ad2ad94b</Id>
-  <Version>0.1.0.0</Version>
+  <Version>1.0.0.0</Version>
   <ProviderName>Decor Builders Hardware</ProviderName>
   <DefaultLocale>en-US</DefaultLocale>
   <DisplayName DefaultValue="Librarian Search"/>
@@ -44,7 +44,7 @@
                   <Label resid="btnLabel"/>
                   <Supertip><Title resid="btnLabel"/><Description resid="btnTip"/></Supertip>
                   <Icon><bt:Image size="16" resid="i16"/><bt:Image size="32" resid="i32"/><bt:Image size="80" resid="i80"/></Icon>
-                  <Action xsi:type="ShowTaskpane"><SourceLocation resid="paneUrl"/><SupportsPinning>true</SupportsPinning></Action>
+                  <Action xsi:type="ShowTaskpane"><SourceLocation resid="paneUrl"/></Action>
                 </Control>
               </Group>
             </OfficeTab>
